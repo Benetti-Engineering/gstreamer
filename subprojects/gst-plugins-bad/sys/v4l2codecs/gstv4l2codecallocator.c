@@ -278,9 +278,18 @@ gst_v4l2_codec_encoder_allocator_prepare (GstV4l2CodecAllocator * self)
   }
 
   if (direction == GST_PAD_SINK) {
-    gst_v4l2_codec_allocator_detach (self);
-    gst_v4l2_encoder_request_buffers (encoder, direction,
+    /* The pictures are queued as DMABUF: orphan the MMAP buffers, which stay
+     * alive through their exported file descriptors, but keep them in the
+     * pool. gst_v4l2_codec_allocator_detach() would empty it. */
+    ret = gst_v4l2_encoder_request_buffers (encoder, direction, 0,
+        V4L2_MEMORY_MMAP);
+    if (ret < 0)
+      return FALSE;
+
+    ret = gst_v4l2_encoder_request_buffers (encoder, direction,
         VIDEO_MAX_FRAME, V4L2_MEMORY_DMABUF);
+    if (ret <= 0)
+      return FALSE;
   }
 
   return TRUE;
